@@ -2,7 +2,6 @@ package org.folio.service.audit;
 
 import java.util.Date;
 import java.util.Map;
-import java.util.UUID;
 
 import org.folio.kafka.KafkaConfig;
 import org.folio.kafka.KafkaTopicNameHelper;
@@ -35,14 +34,16 @@ public class AuditEventProducer {
    * Sends event for invoice change(Create, Edit) to kafka.
    * InvoiceId is used as partition key to send all events for particular invoice to the same partition.
    *
+   * @param eventId         the id of the outbox row, the same every time the row is sent
    * @param invoice         the event payload (post-edit state)
    * @param originalInvoice the pre-edit invoice state; null for Create
    * @param eventAction     the event action
    * @param okapiHeaders    the okapi headers
    * @return future with true if sending was success or failed future in another case
    */
-  public Future<Void> sendInvoiceEvent(Invoice invoice, Invoice originalInvoice, InvoiceAuditEvent.Action eventAction, Map<String, String> okapiHeaders) {
-    var event = getAuditEvent(invoice, originalInvoice, eventAction);
+  public Future<Void> sendInvoiceEvent(String eventId, Invoice invoice, Invoice originalInvoice,
+                                       InvoiceAuditEvent.Action eventAction, Map<String, String> okapiHeaders) {
+    var event = getAuditEvent(eventId, invoice, originalInvoice, eventAction);
     log.info("sendInvoiceEvent:: Sending event with id: {} and invoiceId: {} to Kafka", event.getId(), invoice.getId());
     return sendToKafka(EventTopic.ACQ_INVOICE_CHANGED, event.getInvoiceId(), event, okapiHeaders)
       .onFailure(t -> log.warn("sendInvoiceEvent:: Failed to send event with id: {} and invoiceId: {} to Kafka", event.getId(), invoice.getId(), t));
@@ -52,6 +53,7 @@ public class AuditEventProducer {
    * Sends event for invoice line change(Create, Edit) to kafka.
    * InvoiceLineId is used as partition key to send all events for particular invoice line to the same partition.
    *
+   * @param eventId             the id of the outbox row, the same every time the row is sent
    * @param invoiceLine         the event payload (post-edit state)
    * @param originalInvoiceLine the pre-edit invoice line state; null for Create
    * @param invoice             the parent invoice; null for outbox rows written before it was captured
@@ -59,9 +61,9 @@ public class AuditEventProducer {
    * @param okapiHeaders        the okapi headers
    * @return future with true if sending was success or failed future in another case
    */
-  public Future<Void> sendInvoiceLineEvent(InvoiceLine invoiceLine, InvoiceLine originalInvoiceLine, Invoice invoice,
+  public Future<Void> sendInvoiceLineEvent(String eventId, InvoiceLine invoiceLine, InvoiceLine originalInvoiceLine, Invoice invoice,
                                            InvoiceLineAuditEvent.Action eventAction, Map<String, String> okapiHeaders) {
-    var event = getAuditEvent(invoiceLine, originalInvoiceLine, invoice, eventAction);
+    var event = getAuditEvent(eventId, invoiceLine, originalInvoiceLine, invoice, eventAction);
     log.info("sendInvoiceLineEvent:: Sending event with id: {} and invoiceLineId: {} to Kafka", event.getId(), invoiceLine.getId());
     return sendToKafka(EventTopic.ACQ_INVOICE_LINE_CHANGED, event.getInvoiceLineId(), event, okapiHeaders)
       .onFailure(t -> log.error("sendInvoiceLineEvent:: Failed to send event with id: {} and invoiceLineId: {} to Kafka", event.getId(), invoiceLine.getId(), t));
@@ -71,22 +73,24 @@ public class AuditEventProducer {
    * Sends event for voucher change(Create, Edit) to kafka.
    * VoucherId is used as partition key to send all events for particular voucher to the same partition.
    *
+   * @param eventId         the id of the outbox row, the same every time the row is sent
    * @param voucher         the event payload (post-edit state)
    * @param originalVoucher the pre-edit voucher state; null for Create
    * @param eventAction     the event action
    * @param okapiHeaders    the okapi headers
    * @return future with true if sending was success or failed future in another case
    */
-  public Future<Void> sendVoucherEvent(Voucher voucher, Voucher originalVoucher, VoucherAuditEvent.Action eventAction, Map<String, String> okapiHeaders) {
-    var event = getAuditEvent(voucher, originalVoucher, eventAction);
+  public Future<Void> sendVoucherEvent(String eventId, Voucher voucher, Voucher originalVoucher,
+                                       VoucherAuditEvent.Action eventAction, Map<String, String> okapiHeaders) {
+    var event = getAuditEvent(eventId, voucher, originalVoucher, eventAction);
     log.info("sendVoucherEvent:: Sending event with id: {} and voucherId: {} to Kafka", event.getId(), voucher.getId());
     return sendToKafka(EventTopic.ACQ_VOUCHER_CHANGED, event.getVoucherId(), event, okapiHeaders)
       .onFailure(t -> log.error("sendVoucherEvent:: Failed to send event with id: {} and voucherId: {} to Kafka", event.getId(), voucher.getId(), t));
   }
 
-  InvoiceAuditEvent getAuditEvent(Invoice invoice, Invoice originalInvoice, InvoiceAuditEvent.Action eventAction) {
+  InvoiceAuditEvent getAuditEvent(String eventId, Invoice invoice, Invoice originalInvoice, InvoiceAuditEvent.Action eventAction) {
     var event = new InvoiceAuditEvent()
-      .withId(UUID.randomUUID().toString())
+      .withId(eventId)
       .withAction(eventAction)
       .withInvoiceId(invoice.getId())
       .withEventDate(new Date())
@@ -100,10 +104,10 @@ public class AuditEventProducer {
     return event;
   }
 
-  InvoiceLineAuditEvent getAuditEvent(InvoiceLine invoiceLine, InvoiceLine originalInvoiceLine, Invoice invoice,
+  InvoiceLineAuditEvent getAuditEvent(String eventId, InvoiceLine invoiceLine, InvoiceLine originalInvoiceLine, Invoice invoice,
                                       InvoiceLineAuditEvent.Action eventAction) {
     var event = new InvoiceLineAuditEvent()
-      .withId(UUID.randomUUID().toString())
+      .withId(eventId)
       .withAction(eventAction)
       .withInvoiceId(invoiceLine.getInvoiceId())
       .withInvoiceLineId(invoiceLine.getId())
@@ -119,9 +123,9 @@ public class AuditEventProducer {
     return event;
   }
 
-  VoucherAuditEvent getAuditEvent(Voucher voucher, Voucher originalVoucher, VoucherAuditEvent.Action eventAction) {
+  VoucherAuditEvent getAuditEvent(String eventId, Voucher voucher, Voucher originalVoucher, VoucherAuditEvent.Action eventAction) {
     var event = new VoucherAuditEvent()
-      .withId(UUID.randomUUID().toString())
+      .withId(eventId)
       .withAction(eventAction)
       .withVoucherId(voucher.getId())
       .withEventDate(new Date())

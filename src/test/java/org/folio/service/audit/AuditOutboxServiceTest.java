@@ -3,12 +3,21 @@ package org.folio.service.audit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.folio.rest.jaxrs.model.Invoice;
 import org.folio.rest.jaxrs.model.InvoiceLine;
+import org.folio.rest.jaxrs.model.OutboxEventLog;
+import org.folio.rest.jaxrs.model.OutboxEventLog.EntityType;
 import org.folio.rest.jaxrs.model.Voucher;
 import org.junit.jupiter.api.Test;
 
@@ -101,6 +110,32 @@ class AuditOutboxServiceTest {
     assertEquals("1001", result.entity().getVoucherNumber());
     assertNotNull(result.originalEntity());
     assertEquals("1000", result.originalEntity().getVoucherNumber());
+  }
+
+  @Test
+  void sendsEventWithIdOfItsOutboxLogOnEveryAttempt() {
+    var producer = mock(AuditEventProducer.class);
+    var outboxService = new AuditOutboxService(null, producer);
+    var invoiceLog = eventLog(EntityType.INVOICE, invoice("INV-42"));
+    var invoiceLineLog = eventLog(EntityType.INVOICE_LINE, new InvoiceLine().withId(UUID.randomUUID().toString()));
+    var voucherLog = eventLog(EntityType.VOUCHER, voucher("1000"));
+    var eventLogs = List.of(invoiceLog, invoiceLineLog, voucherLog);
+
+    outboxService.sendEventLogsToKafka(eventLogs, Map.of());
+    outboxService.sendEventLogsToKafka(eventLogs, Map.of());
+
+    verify(producer, times(2)).sendInvoiceEvent(eq(invoiceLog.getEventId()), any(), any(), any(), any());
+    verify(producer, times(2)).sendInvoiceLineEvent(eq(invoiceLineLog.getEventId()), any(), any(), any(), any(), any());
+    verify(producer, times(2)).sendVoucherEvent(eq(voucherLog.getEventId()), any(), any(), any(), any());
+    verifyNoMoreInteractions(producer);
+  }
+
+  private OutboxEventLog eventLog(EntityType entityType, Object entity) {
+    return new OutboxEventLog()
+      .withEventId(UUID.randomUUID().toString())
+      .withEntityType(entityType)
+      .withAction("Edit")
+      .withPayload(Json.encode(new AuditEntityWrapper<>(entity, null, null)));
   }
 
   private Invoice invoice(String vendorInvoiceNo) {
