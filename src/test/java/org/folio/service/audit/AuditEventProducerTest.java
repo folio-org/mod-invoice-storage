@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Test;
 
 class AuditEventProducerTest {
 
+  private static final String EVENT_ID = UUID.randomUUID().toString();
+
   private final AuditEventProducer producer = new AuditEventProducer(null);
 
   @Test
@@ -27,7 +29,7 @@ class AuditEventProducerTest {
     var original = getInvoice("vendor-old", "Open");
     var updated = getInvoice("vendor-new", "Reviewed");
 
-    InvoiceAuditEvent event = producer.getAuditEvent(updated, original, InvoiceAuditEvent.Action.EDIT);
+    InvoiceAuditEvent event = producer.getAuditEvent(EVENT_ID, updated, original, InvoiceAuditEvent.Action.EDIT);
 
     assertEquals(InvoiceAuditEvent.Action.EDIT, event.getAction());
     assertNotNull(event.getInvoiceSnapshot());
@@ -41,8 +43,9 @@ class AuditEventProducerTest {
 
   @Test
   void invoiceCreateEventOmitsOriginalSnapshot() {
-    InvoiceAuditEvent event = producer.getAuditEvent(getInvoice("v", "Open"), null, InvoiceAuditEvent.Action.CREATE);
+    InvoiceAuditEvent event = producer.getAuditEvent(EVENT_ID, getInvoice("v", "Open"), null, InvoiceAuditEvent.Action.CREATE);
 
+    assertEquals(EVENT_ID, event.getId());
     assertEquals(InvoiceAuditEvent.Action.CREATE, event.getAction());
     assertNotNull(event.getInvoiceSnapshot());
     assertNull(event.getOriginalInvoiceSnapshot());
@@ -53,7 +56,7 @@ class AuditEventProducerTest {
     var original = getInvoiceLine("desc-old", 10d);
     var updated = getInvoiceLine("desc-new", 25d);
 
-    InvoiceLineAuditEvent event = producer.getAuditEvent(updated, original, getInvoice("INV-42", "Open"), InvoiceLineAuditEvent.Action.EDIT);
+    InvoiceLineAuditEvent event = producer.getAuditEvent(EVENT_ID, updated, original, getInvoice("INV-42", "Open"), InvoiceLineAuditEvent.Action.EDIT);
 
     assertEquals(InvoiceLineAuditEvent.Action.EDIT, event.getAction());
     assertEquals("INV-42", event.getInvoiceSnapshot().getVendorInvoiceNo());
@@ -68,8 +71,9 @@ class AuditEventProducerTest {
 
   @Test
   void invoiceLineCreateEventOmitsOriginalSnapshot() {
-    InvoiceLineAuditEvent event = producer.getAuditEvent(getInvoiceLine("d", 1d), null, getInvoice("INV-42", "Open"), InvoiceLineAuditEvent.Action.CREATE);
+    InvoiceLineAuditEvent event = producer.getAuditEvent(EVENT_ID, getInvoiceLine("d", 1d), null, getInvoice("INV-42", "Open"), InvoiceLineAuditEvent.Action.CREATE);
 
+    assertEquals(EVENT_ID, event.getId());
     assertEquals(InvoiceLineAuditEvent.Action.CREATE, event.getAction());
     assertEquals("INV-42", event.getInvoiceSnapshot().getVendorInvoiceNo());
     assertNotNull(event.getInvoiceLineSnapshot());
@@ -80,9 +84,9 @@ class AuditEventProducerTest {
   void voucherCreateEventOmitsOriginalSnapshot() {
     var voucher = getVoucher("1000", "EFT546789", 5d);
 
-    VoucherAuditEvent event = producer.getAuditEvent(voucher, null, VoucherAuditEvent.Action.CREATE);
+    VoucherAuditEvent event = producer.getAuditEvent(EVENT_ID, voucher, null, VoucherAuditEvent.Action.CREATE);
 
-    assertNotNull(event.getId());
+    assertEquals(EVENT_ID, event.getId());
     assertEquals(VoucherAuditEvent.Action.CREATE, event.getAction());
     assertEquals(voucher.getId(), event.getVoucherId());
     assertNotNull(event.getEventDate());
@@ -107,7 +111,7 @@ class AuditEventProducerTest {
     var createdByUserId = UUID.randomUUID().toString();
     original.getMetadata().withCreatedDate(createdDate).withCreatedByUserId(createdByUserId);
 
-    VoucherAuditEvent event = producer.getAuditEvent(updated, original, VoucherAuditEvent.Action.EDIT);
+    VoucherAuditEvent event = producer.getAuditEvent(EVENT_ID, updated, original, VoucherAuditEvent.Action.EDIT);
 
     assertEquals(VoucherAuditEvent.Action.EDIT, event.getAction());
     assertEquals("1001", event.getVoucherSnapshot().getVoucherNumber());

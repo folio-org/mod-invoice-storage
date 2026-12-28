@@ -59,23 +59,24 @@ public class AuditOutboxService {
         .onFailure(ex -> log.error("Failed to process outbox event logs", ex)));
   }
 
-  private List<Future<Void>> sendEventLogsToKafka(List<OutboxEventLog> eventLogs, Map<String, String> okapiHeaders) {
+  List<Future<Void>> sendEventLogsToKafka(List<OutboxEventLog> eventLogs, Map<String, String> okapiHeaders) {
     return eventLogs.stream().map(eventLog ->
       switch (eventLog.getEntityType()) {
         case INVOICE -> {
           var wrapper = decodePayload(eventLog.getPayload(), Invoice.class, Void.class);
           var action = InvoiceAuditEvent.Action.fromValue(eventLog.getAction());
-          yield producer.sendInvoiceEvent(wrapper.entity(), wrapper.originalEntity(), action, okapiHeaders);
+          yield producer.sendInvoiceEvent(eventLog.getEventId(), wrapper.entity(), wrapper.originalEntity(), action, okapiHeaders);
         }
         case INVOICE_LINE -> {
           var wrapper = decodePayload(eventLog.getPayload(), InvoiceLine.class, Invoice.class);
           var action = InvoiceLineAuditEvent.Action.fromValue(eventLog.getAction());
-          yield producer.sendInvoiceLineEvent(wrapper.entity(), wrapper.originalEntity(), wrapper.parentEntity(), action, okapiHeaders);
+          yield producer.sendInvoiceLineEvent(eventLog.getEventId(), wrapper.entity(), wrapper.originalEntity(), wrapper.parentEntity(),
+            action, okapiHeaders);
         }
         case VOUCHER -> {
           var wrapper = decodePayload(eventLog.getPayload(), Voucher.class, Void.class);
           var action = VoucherAuditEvent.Action.fromValue(eventLog.getAction());
-          yield producer.sendVoucherEvent(wrapper.entity(), wrapper.originalEntity(), action, okapiHeaders);
+          yield producer.sendVoucherEvent(eventLog.getEventId(), wrapper.entity(), wrapper.originalEntity(), action, okapiHeaders);
         }
       }).toList();
   }
