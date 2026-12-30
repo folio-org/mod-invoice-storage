@@ -28,8 +28,7 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Consumes the calendar trigger events mod-notification-center publishes to {@code {env}.Default.{tenant}.NOTIFICATION_CALENDAR_TRIGGER}
- * and processes the ones addressed to this module. All instances of the same module version share one consumer group, so each
- * version receives every event and processes it once.
+ * and processes the ones addressed to this module. All instances of the same module version share one consumer group.
  * The wrapper commits the offset when the handler completes, whether it succeeded or failed; an event is redelivered
  * only when the module stops before the handler completes.
  */

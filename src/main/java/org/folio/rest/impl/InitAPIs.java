@@ -57,7 +57,6 @@ public class InitAPIs implements InitAPI {
   private void checkModuleVersion() {
     if (TenantEntitlementFilterProperties.isEnabled()
       && SimpleConfigurationReader.getValue(ModuleIdResolver.MODULE_VERSION, null) == null) {
-      // the sidecar does not return tenants for any other module version, so all events would be skipped or fail
       throw new IllegalStateException(ModuleIdResolver.MODULE_VERSION + " must be set to the exact module version, the same as "
         + "in the sidecar, when the Kafka tenant filter is enabled");
     }

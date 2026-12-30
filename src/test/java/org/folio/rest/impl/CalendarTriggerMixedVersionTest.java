@@ -180,9 +180,6 @@ public class CalendarTriggerMixedVersionTest extends TestBase {
       Map.of("x-okapi-tenant", tenant, "x-folio-target-module", MODULE_NAME));
   }
 
-  /**
-   * Waits for the first trigger, then a bit longer to catch a trigger that should have been skipped.
-   */
   private static Set<String> awaitTenants(BlockingQueue<String> processedTenants) throws InterruptedException {
     var tenants = new HashSet<String>();
     for (var timeoutMs : List.of(TIMEOUT_MS, 2_000L)) {
