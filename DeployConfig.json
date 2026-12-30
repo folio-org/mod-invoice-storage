@@ -38,7 +38,7 @@
     "deployment": {
       "isHaSupported": true,
       "replicasRecommendedCount": 2,
-      "description": "State is kept in PostgreSQL; the audit outbox is drained with FOR UPDATE SKIP LOCKED and the calendar trigger consumer shares one Kafka consumer group, so replicas can run side by side. Two replicas are recommended for availability."
+      "description": "State is kept in PostgreSQL; the audit outbox is drained with FOR UPDATE SKIP LOCKED and the calendar trigger consumers of one module version share one Kafka consumer group, so replicas can run side by side. Two replicas are recommended for availability."
     },
     "kong": {
       "timeouts": {
@@ -244,6 +244,13 @@
         "description": "Sidecar URL used by the Kafka tenant filter to look up entitlements. Applies when KAFKA_TENANT_FILTER_ENABLED is true; module default is http://okapi:9130",
         "type": "CONFIG",
         "essential": false
+      },
+      {
+        "name": "MODULE_VERSION",
+        "value": null,
+        "description": "Exact module version including the CI build number, must match the sidecar's MODULE_VERSION. Identifies the Kafka consumer groups and the module id for tenant entitlement lookups. If it is not set, the version from pom.xml is used, but with KAFKA_TENANT_FILTER_ENABLED=true the module does not start",
+        "type": "CONFIG",
+        "essential": true
       },
       {
         "name": "JAVA_OPTIONS",

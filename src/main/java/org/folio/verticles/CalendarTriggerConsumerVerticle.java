@@ -11,6 +11,8 @@ import org.folio.kafka.KafkaConfig;
 import org.folio.kafka.KafkaConsumerWrapper;
 import org.folio.kafka.KafkaHeaderUtils;
 import org.folio.kafka.KafkaTopicNameHelper;
+import org.folio.kafka.OffsetResetStrategy;
+import org.folio.kafka.services.ModuleIdResolver;
 import org.folio.rest.jaxrs.model.CalendarTriggerEvent;
 import org.folio.rest.persist.DBClient;
 import org.folio.rest.tools.utils.ModuleName;
@@ -26,7 +28,7 @@ import lombok.extern.log4j.Log4j2;
 
 /**
  * Consumes the calendar trigger events mod-notification-center publishes to {@code {env}.Default.{tenant}.NOTIFICATION_CALENDAR_TRIGGER}
- * and processes the ones addressed to this module. All instances share one consumer group, so each event is processed once.
+ * and processes the ones addressed to this module. All instances of the same module version share one consumer group.
  * The wrapper commits the offset when the handler completes, whether it succeeded or failed; an event is redelivered
  * only when the module stops before the handler completes.
  */
@@ -44,6 +46,7 @@ public class CalendarTriggerConsumerVerticle extends AbstractVerticle {
 
   @Override
   public void start(Promise<Void> startPromise) {
+    var moduleId = ModuleIdResolver.resolve(MODULE_NAME, ModuleName.getModuleVersion());
     var subscriptionDefinition = KafkaTopicNameHelper.createSubscriptionDefinition(kafkaConfig.getEnvId(),
       KafkaTopicNameHelper.getDefaultNameSpace(), CALENDAR_TRIGGER_TOPIC);
 
@@ -55,9 +58,10 @@ public class CalendarTriggerConsumerVerticle extends AbstractVerticle {
       .globalLoadSensor(new GlobalLoadSensor())
       .subscriptionDefinition(subscriptionDefinition)
       .groupInstanceId(MODULE_NAME + "-" + getClass().getSimpleName() + "-" + UUID.randomUUID())
+      .autoOffsetReset(OffsetResetStrategy.EARLIEST)
       .build();
 
-    consumerWrapper.start(this::handle, MODULE_NAME, MODULE_NAME + "-" + ModuleName.getModuleVersion())
+    consumerWrapper.start(this::handle, moduleId, moduleId)
       .onSuccess(v -> log.info("start:: CalendarTriggerConsumerVerticle started, subscription pattern: '{}'",
         subscriptionDefinition.getSubscriptionPattern()))
       .onFailure(t -> log.error("start:: Failed to start CalendarTriggerConsumerVerticle", t))

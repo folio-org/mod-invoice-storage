@@ -32,6 +32,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.folio.kafka.KafkaTopicNameHelper;
+import org.folio.kafka.services.ModuleIdResolver;
 import org.folio.postgres.testing.PostgresTesterContainer;
 import org.folio.rest.RestVerticle;
 import org.folio.rest.jaxrs.model.TenantJob;
@@ -72,6 +73,7 @@ public class StorageTestSuite {
   private static final String KAFKA_PORT = "KAFKA_PORT";
   private static final String KAFKA_ENV = "ENV";
   private static final String OKAPI_URL_KEY = "OKAPI_URL";
+  public static final String MODULE_VERSION = "1.0.0";
   private static final String KAFKA_CONSUMER_METADATA_MAX_AGE = "kafka.consumer.metadata.max.age.ms";
   public static final int MOCK_KAFKA_PORT = NetworkUtils.nextFreePort();
 
@@ -127,6 +129,7 @@ public class StorageTestSuite {
     System.setProperty(KAFKA_PORT, kafkaContainer.getFirstMappedPort() + "");
     System.setProperty(KAFKA_ENV, KAFKA_ENV_VALUE);
     System.setProperty(OKAPI_URL_KEY, "http://localhost:" + MOCK_KAFKA_PORT);
+    System.setProperty(ModuleIdResolver.MODULE_VERSION, MODULE_VERSION);
     System.setProperty(KAFKA_CONSUMER_METADATA_MAX_AGE, "1000");
     log.info("Kafka cluster started with bootstrap servers: {}", kafkaContainer.getBootstrapServers());
 
@@ -265,4 +268,6 @@ public class StorageTestSuite {
   class AuditOutboxAPITestNested extends AuditOutboxAPITest {}
   @Nested
   class CalendarTriggerConsumerTestNested extends CalendarTriggerConsumerTest {}
+  @Nested
+  class CalendarTriggerMixedVersionTestNested extends CalendarTriggerMixedVersionTest {}
 }
